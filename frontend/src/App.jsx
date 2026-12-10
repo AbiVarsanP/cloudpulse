@@ -1,5 +1,7 @@
-
 import { useEffect, useState } from 'react'
+import { useAuth } from './hooks/useAuth'
+import { getDeployments, getMetrics } from './services/api'
+import AuthPage from './components/auth/AuthPage'
 import './App.css'
 
 const API_URL = import.meta.env.VITE_API_URL
@@ -21,6 +23,15 @@ function formatMetric(value, suffix = '') {
 }
 
 function App() {
+  const {
+    user,
+    loading: authLoading,
+    isAuthenticated,
+    logout,
+    login,
+    register,
+    verifyEmail,
+  } = useAuth()
   const [data, setData] = useState(null)
   const [metricsData, setMetricsData] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -33,13 +44,8 @@ function App() {
     setError('')
 
     try {
-      const response = await fetch(API_URL)
-
-      if (!response.ok) {
-        throw new Error(`API request failed: ${response.status}`)
-      }
-
-      setData(await response.json())
+      const result = await getDeployments()
+      setData(result)
     } catch (err) {
       setError(err.message || 'Unable to load deployments.')
     } finally {
@@ -49,15 +55,10 @@ function App() {
 
   async function fetchMetrics() {
     setMetricsError('')
-
+    
     try {
-      const response = await fetch(METRICS_API_URL)
-
-      if (!response.ok) {
-        throw new Error(`Metrics API request failed: ${response.status}`)
-      }
-
-      setMetricsData(await response.json())
+      const result = await getMetrics()
+      setMetricsData(result)
     } catch (err) {
       setMetricsError(err.message || 'Unable to load AWS metrics.')
     } finally {
@@ -72,9 +73,13 @@ function App() {
   }
 
   useEffect(() => {
-    fetchDeployments()
-    fetchMetrics()
-  }, [])
+    if (isAuthenticated) {
+      setLoading(true)
+      setMetricsLoading(true)
+      fetchDeployments()
+      fetchMetrics()
+    }
+  }, [isAuthenticated])
 
   const summary = data?.summary
   const deployments = data?.deployments || []
@@ -128,6 +133,24 @@ function App() {
         ? 'Attention'
         : 'Healthy'
 
+  if (authLoading) {
+    return (
+      <main className="auth-page">
+        <p>Checking your session...</p>
+      </main>
+    )
+  }
+
+  if (!isAuthenticated) {
+    return (
+      <AuthPage
+        login={login}
+        register={register}
+        verifyEmail={verifyEmail}
+      />
+    )
+  }
+
   return (
     <div className="app">
       <aside className="sidebar">
@@ -146,10 +169,15 @@ function App() {
 
         <div className="sidebar-bottom">
           <div className="user-avatar">AV</div>
-          <div>
-            <strong>Cloud Admin</strong>
-            <small>Administrator</small>
+          <div className="user-info">
+            <strong>
+              {user?.signInDetails?.loginId || user?.username || 'Cloud Admin'}
+            </strong>
+            <small>Signed in</small>
           </div>
+          <button className="signout-button" onClick={logout}>
+            Sign out
+          </button>
         </div>
       </aside>
 
