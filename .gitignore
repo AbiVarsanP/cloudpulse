@@ -18,7 +18,9 @@ venv/
 *.tfstate
 *.tfstate.*
 *.tfplan
-.terraform.lock.hcl
 
 # IDE
 .vscode/
+
+# Generated Lambda package staging directory
+backend/build/ingest_event/
