@@ -104,6 +104,22 @@ function App() {
         ).toFixed(1)
       : '0.0'
 
+  const successfulRuns = summary?.successful_deployments || 0
+  const failedRuns = summary?.failed_deployments || 0
+  const totalRuns = summary?.total_deployments || 0
+
+  const otherRuns = Math.max(
+    0,
+    totalRuns - successfulRuns - failedRuns
+  )
+
+  const successPercentage = Number(successRate)
+
+  const failurePercentage =
+    totalRuns > 0 ? (failedRuns / totalRuns) * 100 : 0
+
+  const recentActivity = deployments.slice(0, 5)
+
   const monitoringStatus = metricsLoading
     ? 'Loading'
     : metricsError
@@ -325,6 +341,112 @@ function App() {
             )}
           </article>
         </section>
+
+        <section className="analytics-section" id="analytics">
+          <div className="panel">
+            <div className="panel-heading">
+              <div>
+                <h3>Workflow Analytics</h3>
+                <p>Insights based on recorded GitHub Actions runs</p>
+              </div>
+              <span className="live-label">DYNAMODB DATA</span>
+            </div>
+
+            {loading ? (
+              <p>Loading analytics...</p>
+            ) : error ? (
+              <p className="negative">Analytics unavailable.</p>
+            ) : totalRuns === 0 ? (
+              <p>No deployment history available yet.</p>
+            ) : (
+              <>
+                <div className="analytics-grid">
+                  <article className="analytics-card">
+                    <p>Success rate</p>
+                    <h2>{successRate}%</h2>
+                    <div className="analytics-track">
+                      <div
+                        className="analytics-success"
+                        style={{ width: `${successPercentage}%` }}
+                      />
+                    </div>
+                  </article>
+
+                  <article className="analytics-card">
+                    <p>Workflow outcomes</p>
+                    <div className="outcome-bar">
+                      <div
+                        className="outcome-success"
+                        style={{
+                          width: `${(successfulRuns / totalRuns) * 100}%`,
+                        }}
+                      />
+                      <div
+                        className="outcome-failed"
+                        style={{ width: `${failurePercentage}%` }}
+                      />
+                    </div>
+                    <div className="outcome-legend">
+                      <span>{successfulRuns} Successful</span>
+                      <span>{failedRuns} Failed</span>
+                    </div>
+                    {otherRuns > 0 && (
+                      <small>{otherRuns} other or pending runs</small>
+                    )}
+                  </article>
+                </div>
+
+                <div className="analytics-history">
+                  <h3>Recent Workflow Run Timeline</h3>
+
+                  {recentActivity.map((deployment) => (
+                    <div
+                      className="timeline-item"
+                      key={deployment.deployment_id}
+                    >
+                      <span
+                        className={`timeline-dot ${
+                          deployment.conclusion === 'success'
+                            ? 'success'
+                            : deployment.conclusion === 'failure'
+                              ? 'failed'
+                              : ''
+                        }`}
+                      />
+
+                      <div className="timeline-content">
+                        <strong>
+                          {deployment.repository || 'Unknown repository'}
+                        </strong>
+                        <small>
+                          {deployment.workflow || 'Unnamed workflow'}
+                        </small>
+                        <small>
+                          Branch: {deployment.branch || 'Unknown'} · Run #
+                          {deployment.run_number ?? 'N/A'} ·{' '}
+                          {formatTime(deployment.received_at)}
+                        </small>
+                      </div>
+
+                      <span
+                        className={`pill ${
+                          deployment.conclusion === 'success'
+                            ? 'success'
+                            : deployment.conclusion === 'failure'
+                              ? 'failed'
+                              : ''
+                        }`}
+                      >
+                        {deployment.conclusion || deployment.status || 'Unknown'}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
+        </section>
+
 
         <footer>
           CloudPulse · AWS Deployment & Infrastructure Intelligence
