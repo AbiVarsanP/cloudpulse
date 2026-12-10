@@ -1,0 +1,102 @@
+
+name: CloudPulse Workflow Integration
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cloudpulse-integration:
+    name: Validate and Report Workflow
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate project structure
+        run: |
+          test -f README.md
+          test -d backend
+          test -d infra
+          echo "CloudPulse project structure validated."
+
+      - name: Send workflow event to CloudPulse
+        if: always()
+        env:
+          WEBHOOK_SECRET: ${{ secrets.CLOUDPULSE_WEBHOOK_SECRET }}
+          API_ENDPOINT: https://xuqkbpuiqj.execute-api.us-east-1.amazonaws.com/webhook
+          REPOSITORY: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          WORKFLOW: ${{ github.workflow }}
+          BRANCH: ${{ github.ref_name }}
+          COMMIT_SHA: ${{ github.sha }}
+          RUN_NUMBER: ${{ github.run_number }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          python3 <<'PY'
+          import hashlib
+          import hmac
+          import json
+          import os
+          import urllib.request
+          import urllib.error
+
+          secret = os.environ["WEBHOOK_SECRET"]
+          if not secret:
+              raise SystemExit("Webhook secret is missing.")
+
+          conclusion = "success" if os.environ["JOB_STATUS"] == "success" else "failure"
+
+          payload = {
+              "action": "completed",
+              "repository": {
+                  "full_name": os.environ["REPOSITORY"]
+              },
+              "workflow_run": {
+                  "id": int(os.environ["RUN_ID"]),
+                  "name": os.environ["WORKFLOW"],
+                  "head_branch": os.environ["BRANCH"],
+                  "head_sha": os.environ["COMMIT_SHA"],
+                  "status": "completed",
+                  "conclusion": conclusion,
+                  "run_number": int(os.environ["RUN_NUMBER"]),
+                  "html_url": os.environ["RUN_URL"]
+              }
+          }
+
+          body = json.dumps(payload, separators=(",", ":")).encode("utf-8")
+          signature = hmac.new(
+              secret.encode("utf-8"),
+              body,
+              hashlib.sha256
+          ).hexdigest()
+
+          request = urllib.request.Request(
+              os.environ["API_ENDPOINT"],
+              data=body,
+              headers={
+                  "Content-Type": "application/json",
+                  "X-GitHub-Event": "workflow_run",
+                  "X-Hub-Signature-256": f"sha256={signature}"
+              },
+              method="POST"
+          )
+
+          try:
+              with urllib.request.urlopen(request, timeout=20) as response:
+                  print(f"CloudPulse API HTTP status: {response.status}")
+                  print(response.read().decode("utf-8"))
+                  if response.status != 202:
+                      raise SystemExit("CloudPulse did not accept the event.")
+          except urllib.error.HTTPError as error:
+              print(f"CloudPulse API error: HTTP {error.code}")
+              print(error.read().decode("utf-8"))
+              raise SystemExit(1)
+          PY
