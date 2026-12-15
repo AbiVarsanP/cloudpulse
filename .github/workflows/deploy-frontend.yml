@@ -38,6 +38,11 @@ jobs:
 
       - name: Build production frontend
         run: npm --prefix frontend run build
+        env:
+          VITE_API_URL: https://xuqkbpuiqj.execute-api.us-east-1.amazonaws.com/deployments
+          VITE_METRICS_API_URL: https://xuqkbpuiqj.execute-api.us-east-1.amazonaws.com/metrics
+          VITE_COGNITO_USER_POOL_ID: us-east-1_2k7LINkqD
+          VITE_COGNITO_USER_POOL_CLIENT_ID: 1479g4qt1ch78asi8161sct17m
 
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
