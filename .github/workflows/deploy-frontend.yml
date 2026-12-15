@@ -1,0 +1,56 @@
+name: CloudPulse Frontend Deployment
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "frontend/**"
+      - ".github/workflows/deploy-frontend.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: cloudpulse-frontend-deployment
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    name: Build and Deploy Frontend
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci --prefix frontend
+
+      - name: Build production frontend
+        run: npm --prefix frontend run build
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::707991310787:role/CloudPulseGitHubDeployRole
+          aws-region: us-east-1
+
+      - name: Deploy to Amazon S3
+        run: |
+          aws s3 sync frontend/dist/ s3://cloudpulse-707991310787-us-east-1-frontend/ --delete
+
+      - name: Invalidate CloudFront cache
+        run: |
+          aws cloudfront create-invalidation \
+            --distribution-id E3RYGUZX0MZ3X4 \
+            --paths "/*"

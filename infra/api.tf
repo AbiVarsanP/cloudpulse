@@ -6,7 +6,8 @@ resource "aws_apigatewayv2_api" "cloudpulse" {
 
   cors_configuration {
     allow_origins = [
-      "http://localhost:5173"
+      "http://localhost:5173",
+      "https://ddb7m89ch6d1p.cloudfront.net"
     ]
 
     allow_methods = [
